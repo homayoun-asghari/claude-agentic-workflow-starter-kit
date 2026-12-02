@@ -72,7 +72,7 @@ merged safely on its own.
 - The branch name always matches its `work/<slug>/` folder.
 - One commit per plan step. Each commit leaves verify green so `git bisect` works.
 - Conventional prefixes: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`.
-- Squash on merge. Delete the branch.
+- Squash on merge (unless the repo turns squash off in GitHub, then a merge commit). Delete the branch.
 - Never force-push a shared branch.
 - Versions are git tags (SemVer), cut by `./scripts/tag-release.sh` on `main` after each
   merge: `feat` → minor, `fix`/`perf` → patch. Never tag by hand, never edit a tag.
