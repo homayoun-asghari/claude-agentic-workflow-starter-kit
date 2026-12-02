@@ -13,6 +13,9 @@
 #   4. ./scripts/verify.sh passes on HEAD.
 #   5. CI on the PR is green.
 #
+# It merges the way the repository allows: squash by default, a merge commit when squash is
+# turned off in the repo's GitHub settings.
+#
 # A PreToolUse hook (.claude/hooks/merge-guard.sh) blocks `gh pr merge` everywhere
 # else, so this gate cannot be skipped by typing the merge command directly.
 set -uo pipefail
@@ -61,7 +64,14 @@ case $rc in
 esac
 gh pr checks >/dev/null 2>&1 || die "CI is not green on the PR. Never merge red."
 
-gh pr merge --squash --delete-branch || die "gh pr merge failed."
+# The repository decides how it merges: squash, the kit's way, unless the repo has turned squash
+# off in its GitHub settings (a repo whose rules want every commit on main allows merge commits only).
+method=--squash
+case "$(gh repo view --json squashMergeAllowed,mergeCommitAllowed -q '"\(.squashMergeAllowed) \(.mergeCommitAllowed)"' 2>/dev/null)" in
+  "false true") method=--merge ;;
+  "false false") method=--rebase ;;
+esac
+gh pr merge "$method" --delete-branch || die "gh pr merge $method failed."
 base=$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || echo main)
 git checkout -q "$base" && git pull -q --ff-only
 echo "merged $branch — checked at $sha, evidence in $E/ (now on $base)"

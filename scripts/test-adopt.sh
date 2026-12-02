@@ -114,8 +114,8 @@ cat > "$FB/gh" <<'GH'
 case "$1 $2" in
   "pr view")   echo OPEN ;;
   "pr checks") exit "${FAKE_CHECKS:-0}" ;;
-  "pr merge")  echo merged >> "$FAKE_LOG" ;;
-  "repo view") echo main ;;
+  "pr merge")  echo "merged $3" >> "$FAKE_LOG" ;;
+  "repo view") case "$*" in *squashMergeAllowed*) echo "${FAKE_METHODS:-true true}" ;; *) echo main ;; esac ;;
 esac
 GH
 chmod +x "$FB/gh"; export FAKE_LOG="$T/merges"
@@ -124,7 +124,11 @@ for rc in 1 4; do
   echo "$out" | grep -q "Never merge red" && [ ! -f "$FAKE_LOG" ] || no "merge.sh merged with CI exit $rc"
 done
 out=$(FAKE_CHECKS=0 PATH="$FB:$PATH" ./scripts/merge.sh 2>&1)
-grep -q merged "$FAKE_LOG" 2>/dev/null || no "merge.sh refused green CI + evidence: $out"
+grep -q "merged --squash" "$FAKE_LOG" 2>/dev/null || no "merge.sh refused green CI + evidence, or did not squash: $out"
+# A repo that turned squash off (its rules want merge commits) gets a merge commit.
+git checkout -q feat/thing 2>/dev/null; rm -f "$FAKE_LOG"
+out=$(FAKE_METHODS="false true" FAKE_CHECKS=0 PATH="$FB:$PATH" ./scripts/merge.sh 2>&1)
+grep -q "merged --merge" "$FAKE_LOG" 2>/dev/null || no "merge.sh squashed where the repo allows merge commits only: $out"
 git checkout -q feat/thing 2>/dev/null
 echo 'console.log(3)' > src/index.js; git commit -qam "fix: later change"
 out=$(./scripts/merge.sh 2>&1); echo "$out" | grep -q "code changed after the hands-on check" || no "merge.sh merged code changed after the check"
